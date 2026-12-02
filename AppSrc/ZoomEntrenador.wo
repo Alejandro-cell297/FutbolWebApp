@@ -8,6 +8,7 @@ Use cWebGroup.pkg
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebForm.pkg
+Use cWebCombo.pkg
 Use SelectEquipo.wo
 
 Use cligaDataDictionary.dd
@@ -71,12 +72,15 @@ Object oZoomEntrenador is a cWebView
             Set piColumnSpan to 12
             Set piColumnCount to 12
 
-            Object oEntrenadorNacionalidad is a cWebForm
+            // Desplegable: la lista sale sola de la tabla de validación del DD (CodeMast)
+            Object oEntrenadorNacionalidad is a cWebCombo
                 Entry_Item entrenador.Nacionalidad
                 Set piColumnSpan to 6
                 Set piColumnIndex to 0
                 Set peLabelPosition to lpTop
                 Set psLabel to "Nacionalidad"
+                Set pbAddEmptyItem to True
+                Set psEmptyItemDescription to "(Sin nacionalidad)"
             End_Object 
         End_Object 
 
