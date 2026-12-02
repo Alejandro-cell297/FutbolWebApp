@@ -8,6 +8,7 @@ Use cWebGroup.pkg
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebForm.pkg
+Use cWebCombo.pkg
 Use cWebButton.pkg
 Use SelectEquipo.wo
 Use SelectPosicion.wo
@@ -73,12 +74,15 @@ Object oZoomJugador is a cWebView
             Set piColumnSpan to 12
             Set piColumnCount to 12
 
-            Object oJugadorNacionalidad is a cWebForm
+            // Desplegable: la lista sale sola de la tabla de validación del DD (CodeMast)
+            Object oJugadorNacionalidad is a cWebCombo
                 Entry_Item jugador.Nacionalidad
                 Set piColumnSpan to 6
                 Set piColumnIndex to 0
                 Set peLabelPosition to lpTop
                 Set psLabel to "Nacionalidad"
+                Set pbAddEmptyItem to True
+                Set psEmptyItemDescription to "(Sin nacionalidad)"
             End_Object 
         End_Object 
 

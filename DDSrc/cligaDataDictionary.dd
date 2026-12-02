@@ -11,6 +11,14 @@ Class cligaDataDictionary is a DataDictionary
 
         Set Add_Client_File to equipo.File_Number
 
+        // Clave primaria: protege el valor del ID
+        Set Key_Field_State Field liga.ID to True
+
+        // Campos NOT NULL en MySQL: obligatorios en DataFlex
+        Set Field_Option Field liga.Nombre DD_REQUIRED to True
+        Set Key_Field_State Field liga.Nombre to True
+        Set Field_Option Field liga.Pais DD_REQUIRED to True
+
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True
         Set Foreign_Field_Option DD_INDEXFIELD DD_NOPUT to True

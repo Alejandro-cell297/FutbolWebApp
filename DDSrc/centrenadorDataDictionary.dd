@@ -1,7 +1,14 @@
 ﻿Use DataDict.pkg
+Use DDValtbl.pkg
 
 Open entrenador
 Open equipo
+
+// Lista de nacionalidades: sale de CodeMast (Type = NACION)
+Object oEntrenadorNacionalidadTable is a CodeValidationTable
+    Set Type_Value to "NACION"
+    Set Allow_Blank_State to True
+End_Object
 
 Class centrenadorDataDictionary is a DataDictionary
     
@@ -11,11 +18,37 @@ Class centrenadorDataDictionary is a DataDictionary
 
         Set Add_Server_File to equipo.File_Number
 
+        // NULL: un entrenador puede quedarse sin equipo (despedido)
+        Set ParentNullAllowed equipo.File_Number to True
+
+        // Clave primaria: protege el valor del ID
+        Set Key_Field_State Field entrenador.ID to True
+
+        // Campos NOT NULL en MySQL: obligatorios en DataFlex
+        Set Field_Option Field entrenador.Nombre DD_REQUIRED to True
+        Set Key_Field_State Field entrenador.Nombre to True
+        Set Field_Option Field entrenador.Apellido DD_REQUIRED to True
+        Set Key_Field_State Field entrenador.Apellido to True
+
+        // Nacionalidad: solo valores de la tabla CodeMast (tipo NACION)
+        Set Field_Value_Table Field entrenador.Nacionalidad to oEntrenadorNacionalidadTable
+
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True
         Set Foreign_Field_Option DD_INDEXFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_DEFAULT DD_DISPLAYONLY to True
 
+    End_Procedure
+
+    // Al guardar: si el entrenador no tiene equipo, EquipoID se manda
+    // a MySQL como NULL y no como 0 (DataFlex no tiene NULL, usa 0).
+    // Se hace justo antes de grabar el registro (Save_Main_File), cuando
+    // el buffer ya tiene los valores finales. EquipoID es el campo 5.
+    Procedure Save_Main_File
+        If (entrenador.EquipoID = 0) Begin
+            Set_Attribute DF_FIELD_IS_NULL of entrenador.File_Number 5 to True
+        End
+        Forward Send Save_Main_File
     End_Procedure
 
 End_Class

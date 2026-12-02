@@ -1,8 +1,15 @@
 ﻿Use DataDict.pkg
+Use DDValtbl.pkg
 
 Open jugador
 Open jugadorposicion
 Open equipo
+
+// Lista de nacionalidades: sale de CodeMast (Type = NACION)
+Object oJugadorNacionalidadTable is a CodeValidationTable
+    Set Type_Value to "NACION"
+    Set Allow_Blank_State to True
+End_Object
 
 Class cjugadorDataDictionary is a DataDictionary
     
@@ -13,6 +20,18 @@ Class cjugadorDataDictionary is a DataDictionary
         Set Add_Server_File to equipo.File_Number
 
         Set Add_Client_File to jugadorposicion.File_Number
+
+        // Clave primaria: protege el valor del ID
+        Set Key_Field_State Field jugador.ID to True
+
+        // Campos NOT NULL en MySQL: obligatorios en DataFlex
+        Set Field_Option Field jugador.Nombre DD_REQUIRED to True
+        Set Key_Field_State Field jugador.Nombre to True
+        Set Field_Option Field jugador.Apellido DD_REQUIRED to True
+        Set Key_Field_State Field jugador.Apellido to True
+
+        // Nacionalidad: solo valores de la tabla CodeMast (tipo NACION)
+        Set Field_Value_Table Field jugador.Nacionalidad to oJugadorNacionalidadTable
 
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True
