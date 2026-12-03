@@ -16,6 +16,11 @@ Class cequipoDataDictionary is a DataDictionary
         Set Add_Client_File to entrenador.File_Number
         Set Add_Client_File to jugador.File_Number
 
+        // Borrado: no borrar en cascada entrenadores y jugadores.
+        // Si el equipo tiene entrenador o jugadores, DataFlex no deja borrarlo;
+        // si no tiene, se borra (y Backout resta 1 a su liga).
+        Set Cascade_Delete_State to False
+
         // Clave primaria: protege el valor del ID
         Set Key_Field_State Field equipo.ID to True
 
@@ -29,5 +34,39 @@ Class cequipoDataDictionary is a DataDictionary
         Set Foreign_Field_Option DD_DEFAULT DD_DISPLAYONLY to True
 
     End_Procedure
+
+    // NÚMERO DE EQUIPOS DE CADA LIGA
+    // Durante el guardado ya estamos trabajando con el file buffer (tabla.columna),
+    // por eso se usa Move y no Field_Current_Value.
+
+    // Backout: se lanza con el registro ORIGINAL cargado (equipo y su liga antigua),
+    // al editar un equipo existente y también al borrarlo.
+    // La liga antigua pierde un equipo.
+    Procedure Backout
+        Forward Send Backout
+        Move (liga.Equipos - 1) to liga.Equipos
+    End_Procedure
+
+    // Update: se lanza con el registro NUEVO cargado (equipo y su liga nueva),
+    // al crear o al editar. La liga nueva gana un equipo.
+    // Si la liga no cambia, Backout resta 1 y Update suma 1: se queda igual.
+    Procedure Update
+        Forward Send Update
+        Move (liga.Equipos + 1) to liga.Equipos
+    End_Procedure
+
+    // Validate_Save: última validación antes de grabar.
+    // Si con este equipo la liga se pasa del máximo, se cancela el guardado
+    // y la transacción deshace también el +1 y el -1 de arriba (rollback).
+    Function Validate_Save Returns Integer
+        Integer iRetVal
+        Forward Get Validate_Save to iRetVal
+        If (iRetVal) Function_Return iRetVal
+
+        If (liga.Equipos > liga.EquiposMax) Begin
+            Send UserError "Esta liga ya tiene el máximo de equipos." "Liga completa"
+            Function_Return 1
+        End
+    End_Function
 
 End_Class
