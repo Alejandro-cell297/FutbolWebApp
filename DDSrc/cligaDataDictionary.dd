@@ -19,6 +19,9 @@ Class cligaDataDictionary is a DataDictionary
         Set Key_Field_State Field liga.Nombre to True
         Set Field_Option Field liga.Pais DD_REQUIRED to True
 
+        // Equipos lo calcula la aplicación (DD de equipo), el usuario solo lo ve
+        Set Field_Option Field liga.Equipos DD_DISPLAYONLY to True
+
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True
         Set Foreign_Field_Option DD_INDEXFIELD DD_NOPUT to True
