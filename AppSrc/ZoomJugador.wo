@@ -10,12 +10,16 @@ Use cWebMenuItem.pkg
 Use cWebForm.pkg
 Use cWebCombo.pkg
 Use cWebButton.pkg
+Use cWebList.pkg
+Use cWebColumn.pkg
 Use SelectEquipo.wo
 Use SelectPosicion.wo
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
 Use cjugadorDataDictionary.dd
+Use cposicionDataDictionary.dd
+Use cjugadorposicionDataDictionary.dd
 
 Object oZoomJugador is a cWebView
     Set piColumnCount to 12
@@ -35,6 +39,18 @@ Object oZoomJugador is a cWebView
 
     Object ojugador_DD is a cjugadorDataDictionary
         Set DDO_Server to oequipo_DD
+    End_Object 
+
+    // Posiciones del jugador: jugadorposicion es la tabla intermedia (N:M)
+    // entre jugador y posicion, así que tiene dos padres.
+    Object oposicion_DD is a cposicionDataDictionary
+    End_Object 
+
+    // Constrain_File: solo salen las filas del jugador cargado en ojugador_DD
+    Object ojugadorposicion_DD is a cjugadorposicionDataDictionary
+        Set DDO_Server to ojugador_DD
+        Set DDO_Server to oposicion_DD
+        Set Constrain_File to jugador.File_Number
     End_Object 
 
     Set Main_DD to ojugador_DD
@@ -152,6 +168,24 @@ Object oZoomJugador is a cWebView
                 Procedure OnClick
                     Send NavigatePath
                 End_Procedure
+            End_Object 
+
+            // Lista con las posiciones asignadas a este jugador.
+            // El servidor es jugadorposicion (acotado al jugador) y la columna
+            // muestra el nombre de su padre posicion.
+            Object oPosicionesList is a cWebList
+                Set Server to ojugadorposicion_DD
+                Set piColumnSpan to 12
+                Set piColumnIndex to 0
+                Set pbShowHeader to True
+                Set pbFillHeight to False
+                Set piHeight to 200
+
+                Object oPosicionNombre is a cWebColumn
+                    Entry_Item posicion.Nombre
+                    Set psCaption to "Posición"
+                    Set piWidth to 500
+                End_Object 
             End_Object 
         End_Object 
     End_Object 
