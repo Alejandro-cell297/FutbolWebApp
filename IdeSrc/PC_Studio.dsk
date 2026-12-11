@@ -9,24 +9,13 @@ HorizontalGroups=1
 GroupSize=40
 SelectedTab=0
 [Window0]
-Filename=C:\DataFlex Projects\FutbolWebApp\DDSrc\cligaDataDictionary.dd
+Filename=C:\DataFlex Projects\FutbolWebApp\AppSrc\ZoomJugador.wo
 ViewType=1
 Top=21
 Left=0
 Bottom=733
 Right=1556
-CursorLine=0
-CursorColumn=0
-TabIndex=1
-TabGroup=0
-[Window1]
-Filename=C:\DataFlex Projects\FutbolWebApp\DDSrc\cequipoDataDictionary.dd
-ViewType=1
-Top=21
-Left=0
-Bottom=733
-Right=1556
-CursorLine=0
-CursorColumn=0
+CursorLine=298
+CursorColumn=18
 TabIndex=0
 TabGroup=0

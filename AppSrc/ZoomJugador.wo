@@ -14,6 +14,7 @@ Use cWebList.pkg
 Use cWebColumn.pkg
 Use SelectEquipo.wo
 Use SelectPosicion.wo
+Use SelectJugadorPosicion.wo
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
@@ -147,17 +148,33 @@ Object oZoomJugador is a cWebView
             End_Object 
         End_Object 
 
-        // Undefined: jugador y posicion no tienen relacion directa (la tabla
-        // jugadorposicion esta en medio), asi que no hay intercambio de datos
+        // Posiciones del jugador: botón para editarlas y lista con las que tiene
         Object oPosiciones_grp is a cWebGroup
             Set psCaption to "Posiciones"
             Set piColumnSpan to 12
             Set piColumnCount to 12
 
-            Object oVerPosicionesBtn is a cWebButton
-                Set psCaption to "Ver posiciones"
+            Object oEditarPosicionesBtn is a cWebButton
+                Set psCaption to "Editar Posiciones"
                 Set piColumnSpan to 6
                 Set piColumnIndex to 0
+
+                // NAVEGACIÓN FROM PARENT: oZoomJugador -> oSelectJugadorPosicion.
+                // Voy del padre (jugador) a la vista de su hija (jugadorposicion): tipo nfFromParent.
+                // DataFlex acota solo la vista destino: solo salen las posiciones de este jugador.
+                // Vista que invoca: oZoomJugador | Objeto que invoca: oEditarPosicionesBtn | Vista destino: oSelectJugadorPosicion.
+                WebRegisterPath ntNavigateForward oSelectJugadorPosicion
+
+                Procedure OnClick
+                    Send NavigatePath
+                End_Procedure
+            End_Object 
+
+            // (Sprint 2) Ver todas las posiciones que existen
+            Object oVerPosicionesBtn is a cWebButton
+                Set psCaption to "Ver todas las posiciones"
+                Set piColumnSpan to 6
+                Set piColumnIndex to 6
 
                 // NAVEGACIÓN UNDEFINED: oZoomJugador -> oSelectPosicion.
                 // jugador y posicion no tienen relación directa (van por jugadorposicion, N:M), así que no se
@@ -248,6 +265,7 @@ Object oZoomJugador is a cWebView
         WebSet pbRender of oSaveBtn to False
         WebSet pbRender of oCancelChangesBtn to False
         WebSet pbRender of oDeleteBtn to False
+        WebSet pbRender of oEditarPosicionesBtn to bHasRecord
 
         If (NavigateData.bReadOnly) Begin
             WebSet pbRender of oEditBtn to True
