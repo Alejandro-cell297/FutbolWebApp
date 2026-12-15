@@ -8,6 +8,7 @@ Use cWebGroup.pkg
 Use cWebList.pkg
 Use cWebColumn.pkg
 Use cWebButton.pkg
+Use cWebDragDropHelper.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
@@ -82,56 +83,15 @@ Object oSelectJugadorPosicion is a cWebView
                 Set psCaption to "Añadir >"
                 Set piColumnSpan to 12
 
-                // AÑADIR: guarda una fila nueva en jugadorposicion
-                // (el jugador de esta vista + la posición elegida a la izquierda).
+                // AÑADIR con botón: la posición seleccionada a la izquierda
                 Procedure OnClick
                     String sRowId
-                    Integer iJugadorID iPosicionID
-                    Boolean bExiste bEncontrada
-
-                    // 1) Qué posición ha elegido el usuario a la izquierda
                     WebGet psCurrentRowID of oTodasList to sRowId
                     If (sRowId = "") Begin
                         Send UserError "Elige una posición de la lista de la izquierda." "Añadir posición"
                         Procedure_Return
                     End
-                    Send FindByRowId of oPosicionesTotales_DD posicion.File_Number (DeserializeRowId(sRowId))
-                    Get Field_Current_Value of oPosicionesTotales_DD Field posicion.ID to iPosicionID
-
-                    // El jugador siempre es el mismo (viene acotado desde el Zoom)
-                    Get Field_Current_Value of ojugador_DD Field jugador.ID to iJugadorID
-
-                    // 2) BÚSQUEDA: ¿ya existe la fila jugador + posición?
-                    // Vacío el DD, meto los valores en el FILE BUFFER y busco por el índice 2 (JugadorID, PosicionID)
-                    Send Clear of ojugadorposicion_DD
-                    Move iJugadorID to jugadorposicion.JugadorID
-                    Move iPosicionID to jugadorposicion.PosicionID
-                    Send Request_Find of ojugadorposicion_DD EQ jugadorposicion.File_Number 2
-                    // Found es global: la copio a mi variable nada más terminar la búsqueda
-                    Move (Found) to bExiste
-
-                    If (bExiste) Begin
-                        Send UserError "Este jugador ya tiene esa posición." "Posición repetida"
-                        Procedure_Return
-                    End
-
-                    // 3) No existe: jugadorposicion sigue vacío (new record), que es lo que quiero para un INSERT.
-                    // En el guardado, el Attach machaca las foreign keys con lo que tengan los padres,
-                    // así que cargo en oposicion_DD (el padre de verdad, no el DD suelto) la posición elegida.
-                    Send Clear of oposicion_DD
-                    Move iPosicionID to posicion.ID
-                    Send Request_Find of oposicion_DD EQ posicion.File_Number 1
-                    Move (Found) to bEncontrada
-
-                    If (not(bEncontrada)) Begin
-                        Send UserError "No se ha encontrado la posición." "Añadir posición"
-                        Procedure_Return
-                    End
-
-                    Send Request_Save of ojugadorposicion_DD
-
-                    // Refresco la lista de la derecha para que se vea al momento
-                    Send RefreshListFromDD of oJugadorList
+                    Send AnadirPosicion (DeserializeRowId(sRowId))
                 End_Procedure
             End_Object 
         End_Object 
@@ -162,25 +122,122 @@ Object oSelectJugadorPosicion is a cWebView
                 Set psCaption to "< Quitar"
                 Set piColumnSpan to 12
 
-                // QUITAR: borra la fila de jugadorposicion seleccionada a la derecha
+                // QUITAR con botón: la fila seleccionada a la derecha
                 Procedure OnClick
                     String sRowId
-
                     WebGet psCurrentRowID of oJugadorList to sRowId
                     If (sRowId = "") Begin
                         Send UserError "Elige una posición de la lista de la derecha." "Quitar posición"
                         Procedure_Return
                     End
-
-                    // Cargo en el DD la fila pulsada (por su RowID) y la borro
-                    Send FindByRowId of ojugadorposicion_DD jugadorposicion.File_Number (DeserializeRowId(sRowId))
-                    Send Request_Delete of ojugadorposicion_DD
-
-                    Send RefreshListFromDD of oJugadorList
+                    Send QuitarPosicion (DeserializeRowId(sRowId))
                 End_Procedure
             End_Object 
         End_Object 
     End_Object 
+
+    // ===== LÓGICA COMÚN (la usan los botones y el arrastrar y soltar) =====
+    // Los dos reciben el RowID de la fila con la que hay que trabajar.
+    // Así da igual qué fila esté seleccionada: con el RowID cargo en el buffer
+    // justo la fila que me interesa y a partir de ahí es la misma lógica de siempre.
+
+    // AÑADIR: riPosicion es la fila de posicion (lista de la izquierda)
+    Procedure AnadirPosicion RowID riPosicion
+        Integer iJugadorID iPosicionID
+        Boolean bExiste bEncontrada
+
+        If (IsNullRowId(riPosicion)) Procedure_Return
+
+        // 1) Cargo la posición elegida en el DD suelto y saco su ID
+        Send FindByRowId of oPosicionesTotales_DD posicion.File_Number riPosicion
+        Get Field_Current_Value of oPosicionesTotales_DD Field posicion.ID to iPosicionID
+
+        // El jugador siempre es el mismo (viene acotado desde el Zoom)
+        Get Field_Current_Value of ojugador_DD Field jugador.ID to iJugadorID
+
+        // 2) BÚSQUEDA: ¿ya existe la fila jugador + posición?
+        // Vacío el DD, meto los valores en el FILE BUFFER y busco por el índice 2 (JugadorID, PosicionID)
+        Send Clear of ojugadorposicion_DD
+        Move iJugadorID to jugadorposicion.JugadorID
+        Move iPosicionID to jugadorposicion.PosicionID
+        Send Request_Find of ojugadorposicion_DD EQ jugadorposicion.File_Number 2
+        // Found es global: la copio a mi variable nada más terminar la búsqueda
+        Move (Found) to bExiste
+
+        If (bExiste) Begin
+            Send UserError "Este jugador ya tiene esa posición." "Posición repetida"
+            Procedure_Return
+        End
+
+        // 3) No existe: jugadorposicion sigue vacío (new record), que es lo que quiero para un INSERT.
+        // En el guardado, el Attach machaca las foreign keys con lo que tengan los padres,
+        // así que cargo en oposicion_DD (el padre de verdad, no el DD suelto) la posición elegida.
+        Send Clear of oposicion_DD
+        Move iPosicionID to posicion.ID
+        Send Request_Find of oposicion_DD EQ posicion.File_Number 1
+        Move (Found) to bEncontrada
+
+        If (not(bEncontrada)) Begin
+            Send UserError "No se ha encontrado la posición." "Añadir posición"
+            Procedure_Return
+        End
+
+        Send Request_Save of ojugadorposicion_DD
+
+        // Refresco la lista de la derecha para que se vea al momento
+        Send RefreshListFromDD of oJugadorList
+    End_Procedure
+
+    // QUITAR: riFila es la fila de jugadorposicion (lista de la derecha)
+    Procedure QuitarPosicion RowID riFila
+        If (IsNullRowId(riFila)) Procedure_Return
+
+        // Cargo en el DD la fila (por su RowID) y la borro
+        Send FindByRowId of ojugadorposicion_DD jugadorposicion.File_Number riFila
+        Send Request_Delete of ojugadorposicion_DD
+
+        Send RefreshListFromDD of oJugadorList
+    End_Procedure
+
+    // ===== ARRASTRAR Y SOLTAR =====
+    Object oDragDropHelper is a cWebDragDropHelper
+        // 1) Registro las zonas. Las dos listas son a la vez sitio de salida y de llegada:
+        //    izquierda -> derecha = añadir, derecha -> izquierda = quitar.
+        //    C_WebDragListRow: lo que se arrastra es una fila de la lista.
+        //    C_WebDropOnControl: se puede soltar en cualquier parte de la lista, también
+        //    si está vacía (un jugador sin posiciones). DataFlex no deja juntarlo con
+        //    C_WebDropListRow en la misma lista: o uno u otro.
+        Send RegisterDragSource oTodasList C_WebDragListRow
+        Send RegisterDragSource oJugadorList C_WebDragListRow
+        Send RegisterDropTarget oTodasList C_WebDropOnControl
+        Send RegisterDropTarget oJugadorList C_WebDropOnControl
+
+        // 2) Se lanza al soltar algo en un sitio válido
+        Procedure OnDrop Handle hoDragSource Handle hoDropTarget WebDropPosition eDropPosition
+            tWebListDragData ListDragData
+            String sRowId
+            RowID riCurRowId
+
+            // Lo ha soltado en la misma lista: no hago nada
+            If (hoDragSource = hoDropTarget) Procedure_Return
+
+            // Saco el DragData de la lista DE DONDE SALE (la fila arrastrada, no la seleccionada)
+            // y de dentro su RowID (viene como texto, lo deserializo)
+            // (la variable con un nombre distinto al de la función DragData)
+            Get DragData of hoDragSource to ListDragData
+            Move ListDragData.data.sRowId to sRowId
+            Move (DeserializeRowId(sRowId)) to riCurRowId
+
+            If (hoDragSource = oJugadorList) Begin
+                // Derecha -> izquierda: quitar
+                Send QuitarPosicion riCurRowId
+            End
+            Else If (hoDragSource = oTodasList) Begin
+                // Izquierda -> derecha: añadir
+                Send AnadirPosicion riCurRowId
+            End
+        End_Procedure
+    End_Object
 
     Procedure OnNavigateForward tWebNavigateData NavigateData Integer hoInvokingView Integer hoInvokingObject
         String sTitulo
