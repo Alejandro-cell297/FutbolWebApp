@@ -8,6 +8,9 @@ Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebColumnButton.pkg
 Use cWebColumn.pkg
+Use cWebGroup.pkg
+Use cWebCombo.pkg
+Use cWebButton.pkg
 Use ZoomEntrenador.wo
 
 Use cligaDataDictionary.dd
@@ -27,15 +30,143 @@ Object oSelectEntrenador is a cWebView
 
     Object oequipo_DD is a cequipoDataDictionary
         Set DDO_Server to oliga_DD
+
+        // FILTRO POR LIGA: va en el DD de equipo (la liga es un campo de equipo).
+        // Las restricciones de un DD padre se suman (AND) a las del hijo,
+        // así que la lista de jugadores también queda filtrada por liga.
+        Procedure OnConstrain
+            String sLiga
+            WebGet psValue of oFiltroLiga to sLiga
+            If (sLiga <> "") Begin
+                Constrain equipo.LigaID eq (Integer(sLiga))
+            End
+        End_Procedure
     End_Object
 
     Object oentrenador_DD is a centrenadorDataDictionary
         Set DDO_Server to oequipo_DD
+
+        // FILTROS POR NACIONALIDAD Y POR EQUIPO: campos del propio entrenador.
+        // Si el combo está vacío ("Todas" / "Todos") no filtro por ese campo.
+        Procedure OnConstrain
+            String sNacionalidad sEquipo
+            WebGet psValue of oFiltroNacionalidad to sNacionalidad
+            WebGet psValue of oFiltroEquipo to sEquipo
+            If (sNacionalidad <> "") Begin
+                Constrain entrenador.Nacionalidad eq sNacionalidad
+            End
+            If (sEquipo <> "") Begin
+                Constrain entrenador.EquipoID eq (Integer(sEquipo))
+            End
+        End_Procedure
     End_Object
 
     Set Main_DD to oentrenador_DD
     Set Server  to oentrenador_DD
 
+
+    // ===== FILTROS =====
+    Object oFiltros_grp is a cWebGroup
+        Set psCaption to "Filtros"
+        Set piColumnCount to 12
+
+        // Nacionalidad: las mismas de CodeMast (tipo NACION) que usa el DD
+        Object oFiltroNacionalidad is a cWebCombo
+            Set psLabel to "Nacionalidad"
+            Set peLabelPosition to lpTop
+            Set piColumnSpan to 4
+            Set piColumnIndex to 0
+
+            Procedure OnFill
+                Boolean bFound
+                Forward Send OnFill
+                Send AddComboItem "" "(Todas)"
+
+                // Bucle de búsquedas: me pongo al principio del tipo NACION y voy de una en una
+                Clear CodeMast
+                Move "NACION" to CodeMast.Type
+                Find GE CodeMast by Index.1
+                Move (Found and Trim(CodeMast.Type) = "NACION") to bFound
+                While (bFound)
+                    Send AddComboItem (Trim(CodeMast.Code)) (Trim(CodeMast.Description))
+                    Find GT CodeMast by Index.1
+                    Move (Found and Trim(CodeMast.Type) = "NACION") to bFound
+                Loop
+            End_Procedure
+        End_Object
+
+        // Equipo: todos los equipos de la tabla (valor = ID, texto = nombre)
+        Object oFiltroEquipo is a cWebCombo
+            Set psLabel to "Equipo"
+            Set peLabelPosition to lpTop
+            Set piColumnSpan to 4
+            Set piColumnIndex to 4
+
+            Procedure OnFill
+                Boolean bFound
+                Forward Send OnFill
+                Send AddComboItem "" "(Todos)"
+
+                Clear equipo
+                Find GT equipo by Index.1
+                Move (Found) to bFound
+                While (bFound)
+                    Send AddComboItem (String(equipo.ID)) (Trim(equipo.Nombre))
+                    Find GT equipo by Index.1
+                    Move (Found) to bFound
+                Loop
+            End_Procedure
+        End_Object
+
+        // Liga: todas las ligas de la tabla (valor = ID, texto = nombre)
+        Object oFiltroLiga is a cWebCombo
+            Set psLabel to "Liga"
+            Set peLabelPosition to lpTop
+            Set piColumnSpan to 4
+            Set piColumnIndex to 8
+
+            Procedure OnFill
+                Boolean bFound
+                Forward Send OnFill
+                Send AddComboItem "" "(Todas)"
+
+                Clear liga
+                Find GT liga by Index.1
+                Move (Found) to bFound
+                While (bFound)
+                    Send AddComboItem (String(liga.ID)) (Trim(liga.Nombre))
+                    Find GT liga by Index.1
+                    Move (Found) to bFound
+                Loop
+            End_Procedure
+        End_Object
+
+        // FILTRAR: reconstruye el set de restricciones (vuelve a lanzar los OnConstrain
+        // con lo que haya ahora en los combos) y recarga la lista desde el principio
+        Object oFiltrarBtn is a cWebButton
+            Set psCaption to "Filtrar"
+            Set piColumnSpan to 6
+            Set piColumnIndex to 0
+
+            Procedure OnClick
+                Send AplicarFiltros
+            End_Procedure
+        End_Object
+
+        // QUITAR FILTROS: lo mismo que filtrar, pero con los combos vacíos antes
+        Object oQuitarFiltrosBtn is a cWebButton
+            Set psCaption to "Quitar filtros"
+            Set piColumnSpan to 6
+            Set piColumnIndex to 6
+
+            Procedure OnClick
+                WebSet psValue of oFiltroNacionalidad to ""
+                WebSet psValue of oFiltroEquipo to ""
+                WebSet psValue of oFiltroLiga to ""
+                Send AplicarFiltros
+            End_Procedure
+        End_Object
+    End_Object
 
     Object oList is a cWebList
         Set piColumnSpan to 0
@@ -154,6 +285,14 @@ Object oSelectEntrenador is a cWebView
 
         End_Object
     End_Object
+
+    // Reconstruye los filtros de los dos DD y vuelve a cargar la lista desde arriba
+    Procedure AplicarFiltros
+        Send Rebuild_Constraints of oequipo_DD
+        Send Rebuild_Constraints of oentrenador_DD
+        Send Clear of oentrenador_DD
+        Send RefreshListFromDD of oList
+    End_Procedure
 
     Procedure OnNavigateForward tWebNavigateData NavigateData Integer hoInvokingView Integer hoInvokingObject
         // Títulos: arriba "Lista de entrenadores" y en la miga de pan "Entrenadores"
