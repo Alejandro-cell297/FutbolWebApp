@@ -1,0 +1,170 @@
+﻿// C:\DataFlex Projects\FutbolWebApp\AppSrc\SubirFiles.wo
+// Subida de PDFs a dos carpetas del proyecto: blanco y negro
+//
+// Las carpetas van dentro de la carpeta de subidas estándar del workspace
+// (Data\Uploads). Esa carpeta ya está permitida para subir ficheros y sus
+// subcarpetas heredan el permiso, así que blanco y negro también lo están.
+
+Use cWebView.pkg
+Use cWebPanel.pkg
+Use cWebGroup.pkg
+Use cWebLabel.pkg
+Use cWebFileUploadButton.pkg
+Use cWebDragDropFileHelper.pkg
+
+Object oSubirFiles is a cWebView
+    Set psCaption to "Subir ficheros"
+    Set peViewType to vtUndefined
+    Set piColumnCount to 12
+    Set pbShowCaption to False
+    Set piMaxWidth to 1024
+
+    // ===== RUTAS (fuera de los eventos, como recomendó Santiago) =====
+
+    // Devuelve la ruta de una carpeta (blanco o negro) dentro de Data\Uploads.
+    // UploadFolder con True crea la carpeta Uploads si no existe.
+    Function RutaCarpeta String sCarpeta Returns String
+        String sRuta
+        Get UploadFolder of ghoWebApp True to sRuta
+        If (sRuta = "") Function_Return ""
+        Function_Return (sRuta + "\" + sCarpeta)
+    End_Function
+
+    // Ruta completa donde guardar el archivo (carpeta + nombre).
+    // Si ya hay un archivo con ese nombre en esa carpeta, aviso y devuelvo ""
+    // (si no, el servidor da el error "File already exists").
+    Function RutaDestino String sCarpeta String sFileName Returns String
+        String sRuta
+        Boolean bExiste
+
+        Get RutaCarpeta sCarpeta to sRuta
+        If (sRuta = "") Function_Return ""
+        Move (sRuta + "\" + sFileName) to sRuta
+
+        File_Exist sRuta bExiste
+        If (bExiste) Begin
+            Send UserError ("Ya hay un archivo '" + sFileName + "' en la carpeta '" + sCarpeta + "'.") "Archivo repetido"
+            Function_Return ""
+        End
+
+        Function_Return sRuta
+    End_Function
+
+    // ===== VALIDACIÓN (la usan el botón y los dos grupos) =====
+    // Solo PDFs y como máximo 1 MB. Devuelve True si se puede subir.
+    Function PdfValido String sFileName BigInt iBytes String sMime Returns Boolean
+        Boolean bEsPdf
+
+        // 1) Tipo de archivo: primero por el MIME (application/pdf).
+        //    Si el navegador no lo manda, miro la extensión del nombre.
+        If (Trim(sMime) <> "") Begin
+            Move (Lowercase(Trim(sMime)) = "application/pdf") to bEsPdf
+        End
+        Else Begin
+            Move (Lowercase(Right(Trim(sFileName), 4)) = ".pdf") to bEsPdf
+        End
+
+        If (not(bEsPdf)) Begin
+            Send UserError ("Solo se pueden subir PDFs. '" + sFileName + "' no es un PDF.") "Archivo no permitido"
+            Function_Return False
+        End
+
+        // 2) Tamaño máximo: 1 MB (iBytes viene en bytes)
+        If (iBytes > 1048576) Begin
+            Send UserError ("'" + sFileName + "' pesa más de 1 MB.") "Tamaño máximo superado"
+            Function_Return False
+        End
+
+        Function_Return True
+    End_Function
+
+    Object oWebMainPanel is a cWebPanel
+        Set piColumnCount to 12
+
+        // BOTÓN: abre el explorador de archivos y sube a 'blanco'
+        Object oSubirBtn_grp is a cWebGroup
+            Set psCaption to "Subir PDF con botón (va a 'blanco')"
+            Set piColumnCount to 12
+
+            Object oSubirBtn is a cWebFileUploadButton
+                Set psCaption to "Elegir PDF..."
+                Set piColumnSpan to 12
+                Set pbMultiFile to True
+
+                // Devuelve la ruta completa donde guardar el archivo.
+                // Cadena vacía = no se sube.
+                Function OnFileUpload String sFileName BigInt iBytes String sMime Returns String
+                    Boolean bValido
+                    String sRuta
+
+                    Get PdfValido sFileName iBytes sMime to bValido
+                    If (not(bValido)) Function_Return ""
+
+                    Get RutaDestino "blanco" sFileName to sRuta
+                    Function_Return sRuta
+                End_Function
+            End_Object
+        End_Object
+
+        // ZONA BLANCO: arrastra aquí un PDF desde tu ordenador
+        Object oBlanco_grp is a cWebGroup
+            Set psCaption to "Carpeta 'blanco': arrastra aquí tus PDFs"
+            Set piColumnSpan to 6
+            Set piColumnIndex to 0
+            Set piColumnCount to 12
+            Set piMinHeight to 200
+
+            Object oBlancoLbl is a cWebLabel
+                Set psCaption to "Suelta el PDF dentro de este recuadro"
+                Set piColumnSpan to 12
+            End_Object
+        End_Object
+
+        // ZONA NEGRO: arrastra aquí un PDF desde tu ordenador
+        Object oNegro_grp is a cWebGroup
+            Set psCaption to "Carpeta 'negro': arrastra aquí tus PDFs"
+            Set piColumnSpan to 6
+            Set piColumnIndex to 6
+            Set piColumnCount to 12
+            Set piMinHeight to 200
+
+            Object oNegroLbl is a cWebLabel
+                Set psCaption to "Suelta el PDF dentro de este recuadro"
+                Set piColumnSpan to 12
+            End_Object
+        End_Object
+    End_Object
+
+    // ===== ARRASTRAR FICHEROS =====
+    // No registro zona de salida: los archivos vienen de fuera de la web (de tu ordenador).
+    // Solo registro las dos zonas de llegada. C_WebDropOnControl es la constante
+    // genérica para cualquier control que no sea lista, árbol o tags (aquí, web groups).
+    Object oFileDropHelper is a cWebDragDropFileHelper
+        Send RegisterDropTarget oBlanco_grp C_WebDropOnControl
+        Send RegisterDropTarget oNegro_grp C_WebDropOnControl
+
+        // Se lanza con cada archivo soltado. Es una función: devuelvo la ruta
+        // donde guardarlo, o cadena vacía para no subirlo.
+        Function OnFileDrop String sFileName BigInt iBytes String sMime Handle hoDropTarget WebDropPosition eDropPosition Returns String
+            Boolean bValido
+            String sRuta
+
+            Get PdfValido sFileName iBytes sMime to bValido
+            If (not(bValido)) Function_Return ""
+
+            // ¿En qué grupo lo ha soltado? Eso decide la carpeta
+            If (hoDropTarget = oBlanco_grp) Begin
+                Get RutaDestino "blanco" sFileName to sRuta
+            End
+            Else If (hoDropTarget = oNegro_grp) Begin
+                Get RutaDestino "negro" sFileName to sRuta
+            End
+            Else Begin
+                Move "" to sRuta
+            End
+
+            Function_Return sRuta
+        End_Function
+    End_Object
+
+End_Object
